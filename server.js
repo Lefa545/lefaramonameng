@@ -10,7 +10,11 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 
 // middleware
-app.use(cors());
+app.use(cors({
+    origin: 'http://localhost:5174', // Vite default port
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
+    allowedHeaders: ['Content-Type', 'Authorization']
+}));
 app.use(express.json());
 
 // routes
@@ -29,11 +33,6 @@ async function startServer() {
     app.listen(PORT, () => {
         console.log(`Server running on port ${PORT}`);
     });
-    app.use(cors({
-    origin: 'http://localhost:5174',
-    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE'],
-    allowedHeaders: ['Content-Type', 'Authorization']
-}));
 }
 
 startServer();

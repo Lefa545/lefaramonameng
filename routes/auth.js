@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
-const { sql } = require('../config/db');
+const { getDB } = require('../config/db');
 
 // Register new user
 router.post('/register', async (req, res) => {
@@ -18,14 +18,12 @@ router.post('/register', async (req, res) => {
     }
 
     try {
-        const pool = await sql.connect();
+        const db = getDB();
 
         // check if email already exists
-        const checkUser = await pool.request()
-            .input('email', sql.VarChar, email)
-            .query('SELECT * FROM Users WHERE email = @email');
+        const checkUser = db.prepare('SELECT * FROM Users WHERE email = ?').get(email);
 
-        if (checkUser.recordset.length > 0) {
+        if (checkUser) {
             return res.status(400).json({ message: 'Email already registered' });
         }
 
@@ -34,11 +32,8 @@ router.post('/register', async (req, res) => {
         const hashedPassword = await bcrypt.hash(password, salt);
 
         // insert user
-        await pool.request()
-            .input('username', sql.VarChar, username)
-            .input('email', sql.VarChar, email)
-            .input('password', sql.VarChar, hashedPassword)
-            .query('INSERT INTO Users (username, email, password) VALUES (@username, @email, @password)');
+        const insert = db.prepare('INSERT INTO Users (username, email, password) VALUES (?, ?, ?)');
+        const result = insert.run(username, email, hashedPassword);
 
         res.status(201).json({ message: 'User registered successfully' });
     } catch (err) {
@@ -56,17 +51,13 @@ router.post('/login', async (req, res) => {
     }
 
     try {
-        const pool = await sql.connect();
+        const db = getDB();
 
-        const result = await pool.request()
-            .input('email', sql.VarChar, email)
-            .query('SELECT * FROM Users WHERE email = @email');
+        const user = db.prepare('SELECT * FROM Users WHERE email = ?').get(email);
 
-        if (result.recordset.length === 0) {
+        if (!user) {
             return res.status(401).json({ message: 'Invalid email or password' });
         }
-
-        const user = result.recordset[0];
 
         // compare passwords
         const validPassword = await bcrypt.compare(password, user.password);
